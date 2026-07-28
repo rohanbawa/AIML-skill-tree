@@ -1,0 +1,493 @@
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AI/ML Skill Tree — Progress Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+
+<style>
+  :root{
+    --bg:#0B0F1E; --bg2:#101635; --card:#141B36; --card2:#182142;
+    --line:#26314F; --line2:#2F3C61;
+    --ink:#E9EDF9; --muted:#8B96B4; --dim:#586186;
+    --cyan:#35E0D0; --violet:#8E7CF6;
+    --glow:rgba(53,224,208,.55);
+    --radius:16px;
+    --maxw:820px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    background:
+      radial-gradient(1100px 620px at 82% -6%, rgba(142,124,246,.16), transparent 60%),
+      radial-gradient(920px 560px at 6% 12%, rgba(53,224,208,.12), transparent 55%),
+      var(--bg);
+    color:var(--ink);
+    font-family:Inter,system-ui,sans-serif;
+    line-height:1.55;
+    -webkit-font-smoothing:antialiased;
+    min-height:100vh;
+  }
+  .wrap{max-width:var(--maxw);margin:0 auto;padding:clamp(20px,4vw,48px) clamp(16px,4vw,32px) 90px}
+
+  /* ---------- Hero ---------- */
+  .hero{
+    display:grid;grid-template-columns:1fr auto;gap:28px;align-items:center;
+    padding:26px 28px;margin-bottom:14px;
+    background:linear-gradient(180deg,var(--bg2),rgba(16,22,53,.35));
+    border:1px solid var(--line);border-radius:var(--radius);
+  }
+  .eyebrow{
+    font-family:'JetBrains Mono',monospace;font-size:12px;letter-spacing:.28em;
+    text-transform:uppercase;color:var(--cyan);margin:0 0 10px;
+  }
+  h1{
+    font-family:'Space Grotesk',sans-serif;font-weight:700;
+    font-size:clamp(26px,4.4vw,40px);line-height:1.04;margin:0 0 12px;letter-spacing:-.01em;
+  }
+  h1 .accent{
+    background:linear-gradient(100deg,var(--cyan),var(--violet));
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .lede{color:var(--muted);font-size:15px;max-width:46ch;margin:0}
+  .lede b{color:var(--ink);font-weight:600}
+
+  /* progress ring */
+  .ring-wrap{display:flex;flex-direction:column;align-items:center;gap:8px}
+  .ring{position:relative;width:132px;height:132px}
+  .ring svg{transform:rotate(-90deg);display:block}
+  .ring .num{
+    position:absolute;inset:0;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;
+  }
+  .ring .pct{font-family:'Space Grotesk';font-weight:700;font-size:30px;line-height:1}
+  .ring .lbl{font-family:'JetBrains Mono';font-size:10.5px;letter-spacing:.18em;color:var(--muted);text-transform:uppercase;margin-top:3px}
+  .tasks-line{font-family:'JetBrains Mono';font-size:11.5px;color:var(--dim);letter-spacing:.04em}
+
+  /* ---------- Tree spine ---------- */
+  .tree{position:relative;margin-top:22px}
+  .stage{position:relative;padding-left:64px;padding-bottom:26px}
+  /* rail */
+  .stage::before{ /* the trace segment above the node */
+    content:"";position:absolute;left:23px;top:-26px;width:4px;height:calc(100% + 26px);
+    background:var(--line);border-radius:4px;
+  }
+  .stage:first-child::before{top:14px;height:calc(100% - 14px)}
+  .stage:last-child::before{height:44px}
+  .stage.energized::before{
+    background:linear-gradient(180deg,var(--cyan),var(--violet));
+    box-shadow:0 0 14px -2px var(--glow);
+  }
+  .stage.energized::after{ /* flowing current */
+    content:"";position:absolute;left:22px;top:-26px;width:6px;height:calc(100% + 26px);
+    border-radius:6px;
+    background:repeating-linear-gradient(180deg,transparent 0 10px,rgba(255,255,255,.55) 10px 16px,transparent 16px 30px);
+    mask:linear-gradient(180deg,transparent,#000 12%,#000 88%,transparent);
+    -webkit-mask:linear-gradient(180deg,transparent,#000 12%,#000 88%,transparent);
+    animation:flow 1.5s linear infinite;opacity:.5;pointer-events:none;
+  }
+  @keyframes flow{to{background-position-y:30px}}
+
+  /* node dot */
+  .node{
+    position:absolute;left:6px;top:8px;width:38px;height:38px;border-radius:50%;
+    background:var(--card);border:2px solid var(--line2);
+    display:flex;align-items:center;justify-content:center;z-index:2;
+    font-family:'JetBrains Mono';font-weight:600;font-size:13px;color:var(--muted);
+    transition:.35s;
+  }
+  .node svg{width:18px;height:18px}
+  .stage.complete .node{
+    border-color:transparent;color:#05201d;
+    background:linear-gradient(140deg,var(--cyan),var(--violet));
+    box-shadow:0 0 0 5px rgba(53,224,208,.12), 0 0 18px -2px var(--glow);
+  }
+  .stage.available:not(.complete) .node{border-color:var(--cyan);color:var(--cyan)}
+  .stage.locked .node{opacity:.55}
+
+  /* ---------- Card ---------- */
+  .card{
+    background:linear-gradient(180deg,var(--card),rgba(20,27,54,.55));
+    border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;
+    transition:border-color .25s,opacity .3s;
+  }
+  .stage.locked .card{opacity:.62}
+  .stage.complete .card{border-color:rgba(53,224,208,.42)}
+
+  .card-head{
+    display:flex;align-items:flex-start;gap:14px;
+    padding:18px 20px;cursor:pointer;user-select:none;
+  }
+  .card-head:focus-visible{outline:2px solid var(--cyan);outline-offset:-2px}
+  .head-main{flex:1;min-width:0}
+  .kicker{
+    font-family:'JetBrains Mono';font-size:11px;letter-spacing:.2em;text-transform:uppercase;
+    color:var(--muted);display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:5px;
+  }
+  .kicker .hrs{color:var(--dim)}
+  .kicker .tag{
+    color:var(--violet);border:1px solid var(--line2);border-radius:20px;
+    padding:1px 9px;font-size:10px;letter-spacing:.12em;
+  }
+  .stage-title{font-family:'Space Grotesk';font-weight:600;font-size:19px;margin:0;letter-spacing:-.01em}
+  .stage-sub{color:var(--muted);font-size:13.5px;margin:4px 0 0}
+
+  .head-right{display:flex;flex-direction:column;align-items:flex-end;gap:8px;flex-shrink:0}
+  .mini{font-family:'JetBrains Mono';font-size:11px;color:var(--muted);white-space:nowrap}
+  .mini b{color:var(--cyan)}
+  .chev{transition:transform .3s;color:var(--dim)}
+  .stage.open .chev{transform:rotate(180deg)}
+
+  .bar{height:4px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:2px;width:66px}
+  .bar span{display:block;height:100%;width:0;border-radius:4px;
+    background:linear-gradient(90deg,var(--cyan),var(--violet));transition:width .4s}
+
+  /* body */
+  .body{max-height:0;overflow:hidden;transition:max-height .4s ease}
+  .body-inner{padding:2px 20px 20px;border-top:1px solid var(--line)}
+
+  .group{margin-top:16px}
+  .group-label{
+    font-family:'JetBrains Mono';font-size:11px;letter-spacing:.18em;text-transform:uppercase;
+    color:var(--dim);display:flex;align-items:center;gap:9px;margin-bottom:8px;
+  }
+  .group-label::after{content:"";flex:1;height:1px;background:var(--line)}
+  .group-label.chk{color:var(--cyan)}
+
+  .item{
+    display:flex;gap:12px;align-items:flex-start;
+    padding:9px 11px;border-radius:10px;cursor:pointer;
+    transition:background .18s;
+  }
+  .item:hover{background:var(--card2)}
+  .item input{position:absolute;opacity:0;width:0;height:0}
+  .box{
+    flex-shrink:0;margin-top:1px;width:20px;height:20px;border-radius:6px;
+    border:1.8px solid var(--line2);display:flex;align-items:center;justify-content:center;
+    transition:.2s;background:rgba(255,255,255,.02);
+  }
+  .box svg{width:12px;height:12px;opacity:0;transform:scale(.5);transition:.2s;color:#04201c}
+  .item input:checked + .box{background:linear-gradient(140deg,var(--cyan),var(--violet));border-color:transparent}
+  .item input:checked + .box svg{opacity:1;transform:scale(1)}
+  .item input:focus-visible + .box{outline:2px solid var(--cyan);outline-offset:2px}
+  .item-text{font-size:14.5px;color:var(--ink)}
+  .item input:checked ~ .item-text{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--dim)}
+  .item-text .lead{font-weight:600}
+
+  .note{
+    display:flex;gap:10px;align-items:flex-start;margin-top:14px;padding:11px 13px;
+    font-size:13px;color:#F4D9B0;background:rgba(240,180,90,.07);
+    border:1px solid rgba(240,180,90,.2);border-radius:10px;
+  }
+  .note svg{flex-shrink:0;margin-top:2px;color:#F0B45A}
+  .note b{color:#FBE5C4}
+
+  .locknote{
+    font-family:'JetBrains Mono';font-size:11.5px;color:var(--dim);
+    display:flex;align-items:center;gap:7px;margin-top:14px;
+  }
+
+  /* footer */
+  .foot{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-top:26px}
+  .save-state{font-family:'JetBrains Mono';font-size:11.5px;color:var(--dim);display:flex;align-items:center;gap:8px}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--cyan);box-shadow:0 0 8px var(--glow)}
+  .reset{
+    font-family:'JetBrains Mono';font-size:12px;letter-spacing:.05em;
+    background:transparent;color:var(--muted);border:1px solid var(--line2);
+    padding:9px 16px;border-radius:10px;cursor:pointer;transition:.2s;
+  }
+  .reset:hover{color:var(--ink);border-color:var(--violet)}
+  .reset:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+
+  @media (max-width:620px){
+    .hero{grid-template-columns:1fr;justify-items:start}
+    .ring-wrap{align-items:flex-start}
+    .stage{padding-left:52px}
+    .stage::before{left:19px}
+    .node{left:2px}
+    .head-right{display:none}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{animation:none!important;transition:none!important}
+  }
+</style>
+
+<div class="wrap">
+  <header class="hero">
+    <div>
+      <p class="eyebrow">Zero → Competent · Learning Path</p>
+      <h1>The AI/ML <span class="accent">Skill Tree</span></h1>
+      <p class="lede">Five gates, ~480–700 focused hours. Tick tasks as you finish them — completing a stage's <b>checkpoint</b> energizes the path to the next one. Progress saves automatically.</p>
+    </div>
+    <div class="ring-wrap">
+      <div class="ring">
+        <svg width="132" height="132" viewBox="0 0 132 132">
+          <circle cx="66" cy="66" r="58" fill="none" stroke="var(--line)" stroke-width="8"/>
+          <defs>
+            <linearGradient id="rg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="var(--cyan)"/>
+              <stop offset="1" stop-color="var(--violet)"/>
+            </linearGradient>
+          </defs>
+          <circle id="ringPath" cx="66" cy="66" r="58" fill="none" stroke="url(#rg)" stroke-width="8"
+            stroke-linecap="round" stroke-dasharray="364.4" stroke-dashoffset="364.4"
+            style="transition:stroke-dashoffset .5s"/>
+        </svg>
+        <div class="num"><span class="pct" id="pct">0%</span><span class="lbl">Complete</span></div>
+      </div>
+      <span class="tasks-line" id="taskCount">0 / 0 tasks</span>
+    </div>
+  </header>
+
+  <main class="tree" id="tree"></main>
+
+  <footer class="foot">
+    <span class="save-state"><span class="dot"></span><span id="saveState">Ready</span></span>
+    <button class="reset" id="reset">Reset progress</button>
+  </footer>
+</div>
+
+<script>
+/* ---------- Icons ---------- */
+const IC = {
+  check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
+  lock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/></svg>',
+  chev:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>',
+  warn:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>'
+};
+
+/* ---------- Content ---------- */
+const STAGES = [
+  { id:0, kicker:'Prerequisite', label:'00', hours:'Baseline', tag:"Don't skip",
+    title:'Foundations You Cannot Skip',
+    sub:'Python plus the math you will be tempted to postpone.',
+    concepts:[
+      ['Python fundamentals','functions, classes, environments/pip, reading a stack trace.'],
+      ['Linear algebra','vectors, matrices, dot products.'],
+      ['Calculus','derivatives, gradients, the chain rule.'],
+      ['Probability & statistics','distributions, expectation, Bayes.']
+    ],
+    project:null,
+    checkLabel:'Ready to level up when',
+    checkpoint:[
+      ['You are not scared of a gradient','and you can manipulate a dataframe without looking it up.']
+    ],
+    note:'Skipping the math to feel fast is the single most common way learners wall out at Stage 3 — backprop <b>is</b> the chain rule. Do it lightly now, reinforce it as you go.'
+  },
+  { id:1, kicker:'Stage 01 · Beginner', label:'01', hours:'80–120 hrs',
+    title:'Foundations',
+    sub:'From a raw CSV to a validated model.',
+    concepts:[
+      ['The data stack','NumPy (vectorized thinking), pandas, matplotlib/seaborn for EDA.'],
+      ['Math for ML, applied','enough to understand what "minimizing a loss" actually means.'],
+      ['ML workflow & core algorithms','train/val/test split, bias–variance, linear & logistic regression, trees, kNN, picking the right metric.']
+    ],
+    project:['End-to-end tabular ML','EDA, feature engineering, train several models, evaluate honestly on a held-out test set.'],
+    checkLabel:'Checkpoint',
+    checkpoint:[
+      ['Linear regression from scratch','implement it with gradient descent (no scikit-learn) and get it to converge.'],
+      ['Explain bias–variance','and why you never evaluate on training data.'],
+      ['Read a confusion matrix','and pick the right metric for an imbalanced dataset.']
+    ],
+    note:'Don\'t skip the from-scratch gradient descent — it\'s the conceptual seed of everything in Stage 3.'
+  },
+  { id:2, kicker:'Stage 02 · Intermediate', label:'02', hours:'100–140 hrs',
+    title:'Core Machine Learning',
+    sub:'Rigorous evaluation and the workhorses of tabular ML.',
+    concepts:[
+      ['Rigorous evaluation','cross-validation, hyperparameter tuning, pipelines, and spotting data leakage.'],
+      ['Feature engineering & preprocessing','scaling, encoding, missing data, class imbalance.'],
+      ['Ensembles & gradient boosting','random forests, XGBoost / LightGBM.']
+    ],
+    project:['Competitive tabular project','a leak-free CV pipeline with real feature engineering and a tuned boosting model — document what moved the score and why.'],
+    checkLabel:'Checkpoint',
+    checkpoint:[
+      ['Find & fix data leakage','in a given pipeline, and explain how it inflated the score.'],
+      ['Explain boosting vs bagging','in one clear paragraph.'],
+      ['Hit a target metric on a holdout','and justify your validation scheme to a skeptic.']
+    ],
+    note:'Don\'t skip cross-validation. Deep learning does not rescue you from bad evaluation — it hides it better.'
+  },
+  { id:3, kicker:'Stage 03 · Advanced', label:'03', hours:'140–200 hrs',
+    title:'Deep Learning',
+    sub:'Neural nets, PyTorch, and knowing what\'s under the hood.',
+    concepts:[
+      ['Neural nets & backprop','activations, losses, optimizers, and what backprop actually computes.'],
+      ['PyTorch, deeply','tensors, autograd, nn.Module, the training loop, GPU, DataLoaders.'],
+      ['Architectures & regularization','CNNs, intro to attention, dropout/batch-norm/early-stopping, transfer learning.']
+    ],
+    project:['Fine-tune a pretrained model','on a custom dataset — show training curves, diagnose and fix overfitting, report honest test performance.'],
+    checkLabel:'Checkpoint',
+    checkpoint:[
+      ['Write a PyTorch training loop from scratch','forward → loss → backward → step, and explain every line.'],
+      ['Explain vanishing gradients','and one way architectures mitigate them.'],
+      ['Close a train/val gap','with the right regularization, not random knob-turning.']
+    ],
+    note:'Don\'t skip writing the training loop yourself. If you only ever call <b>.fit()</b>, interviewers can tell in one question.'
+  },
+  { id:4, kicker:'Stage 04 · Capstone', label:'04', hours:'160–240 hrs', tag:'Employable',
+    title:'Modern AI & Deployment',
+    sub:'Transformers, LLMs, and shipping a real system.',
+    concepts:[
+      ['Transformers & LLMs in depth','attention, tokenization, pretrain vs fine-tune, embeddings, RAG architecture.'],
+      ['Foundation models in practice','model APIs, LoRA/PEFT, agents & tool use, and evaluating LLM systems.'],
+      ['MLOps & productionization','experiment tracking, serving, containers, monitoring/drift, responsible AI.']
+    ],
+    project:['Ship an end-to-end RAG app','ingestion → chunking → embeddings → vector store → retrieval → generation, served behind an API, containerized, with answer-quality eval and monitoring.'],
+    checkLabel:'Checkpoint',
+    checkpoint:[
+      ['Explain the attention mechanism','and why transformers displaced RNNs.'],
+      ['Whiteboard a full RAG system','and defend each design choice (chunking, embeddings, retriever, eval).'],
+      ['Deploy a running service','others can hit — and describe how you\'d monitor and evaluate it in production.']
+    ],
+    note:'Don\'t reach Stage 4 without Stage 3. Jump straight to LLM APIs and you become a prompt-caller who can\'t debug why the system fails.'
+  }
+];
+
+/* ---------- Storage (window.storage w/ in-memory fallback; never localStorage) ---------- */
+const KEY='aiml-skill-tree-progress-v1';
+const hasStore = typeof window!=='undefined' && window.storage && typeof window.storage.get==='function';
+let mem = {};
+const Store = {
+  async load(){
+    if(hasStore){ try{ const r=await window.storage.get(KEY); return r&&r.value?JSON.parse(r.value):{}; }catch(e){ return {}; } }
+    return mem[KEY]?JSON.parse(mem[KEY]):{};
+  },
+  async save(obj){
+    const s=JSON.stringify(obj); mem[KEY]=s;
+    if(hasStore){ try{ await window.storage.set(KEY,s,false); }catch(e){} }
+  }
+};
+
+let state = {};           // { itemId: true }
+const saveState = document.getElementById('saveState');
+let saveTimer;
+function flagSaved(){
+  saveState.textContent = hasStore ? 'Saved' : 'Saved (this session)';
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(()=>{ saveState.textContent='Ready'; },1400);
+}
+
+/* ---------- Build item lists ---------- */
+function stageItemIds(s){
+  const ids=[];
+  s.concepts.forEach((_,i)=>ids.push(`s${s.id}-c${i}`));
+  if(s.project) ids.push(`s${s.id}-p`);
+  s.checkpoint.forEach((_,i)=>ids.push(`s${s.id}-k${i}`));
+  return ids;
+}
+function checkpointIds(s){ return s.checkpoint.map((_,i)=>`s${s.id}-k${i}`); }
+const done = id => !!state[id];
+const allDone = ids => ids.length>0 && ids.every(done);
+
+/* ---------- Render ---------- */
+const tree=document.getElementById('tree');
+
+function itemRow(id,lead,rest){
+  return `<label class="item">
+    <input type="checkbox" data-id="${id}" ${done(id)?'checked':''} />
+    <span class="box">${IC.check}</span>
+    <span class="item-text"><span class="lead">${lead}</span>${rest?' — '+rest:''}</span>
+  </label>`;
+}
+
+function render(){
+  tree.innerHTML = STAGES.map((s,idx)=>{
+    const ids=stageItemIds(s);
+    const nDone=ids.filter(done).length;
+    const complete=allDone(ids);
+    const prev = idx===0?null:STAGES[idx-1];
+    const unlocked = idx===0 || allDone(checkpointIds(prev));
+    const energized = idx>0 && allDone(checkpointIds(prev));
+    const stateCls=[complete?'complete':'', unlocked&&!complete?'available':'', !unlocked?'locked':'', energized?'energized':''].filter(Boolean).join(' ');
+
+    const concepts=s.concepts.map((c,i)=>itemRow(`s${s.id}-c${i}`,c[0],c[1])).join('');
+    const project=s.project?`<div class="group"><div class="group-label">Project</div>${itemRow(`s${s.id}-p`,s.project[0],s.project[1])}</div>`:'';
+    const checks=s.checkpoint.map((c,i)=>itemRow(`s${s.id}-k${i}`,c[0],c[1])).join('');
+
+    const nodeInner = complete ? IC.check : (unlocked ? s.label : IC.lock);
+    const tag = s.tag ? `<span class="tag">${s.tag}</span>`:'';
+    const lock = !unlocked ? `<div class="locknote">${IC.lock} Recommended after Stage ${prev.label==='00'?'0':prev.label} checkpoint — but tick freely if you\'ve already done it.</div>`:'';
+    const conceptLabel = s.id===0 ? 'Prerequisites' : 'Concepts to master';
+
+    return `<section class="stage ${stateCls}" data-stage="${s.id}">
+      <div class="node">${nodeInner}</div>
+      <div class="card">
+        <div class="card-head" role="button" tabindex="0" aria-expanded="false">
+          <div class="head-main">
+            <div class="kicker">${s.kicker}<span class="hrs">${s.hours}</span>${tag}</div>
+            <h2 class="stage-title">${s.title}</h2>
+            <p class="stage-sub">${s.sub}</p>
+          </div>
+          <div class="head-right">
+            <span class="mini"><b>${nDone}</b>/${ids.length}</span>
+            <span class="bar"><span style="width:${Math.round(nDone/ids.length*100)}%"></span></span>
+            <span class="chev">${IC.chev}</span>
+          </div>
+        </div>
+        <div class="body">
+          <div class="body-inner">
+            <div class="group"><div class="group-label">${conceptLabel}</div>${concepts}</div>
+            ${project}
+            <div class="group"><div class="group-label chk">${s.checkLabel}</div>${checks}</div>
+            <div class="note">${IC.warn}<span>${s.note}</span></div>
+            ${lock}
+          </div>
+        </div>
+      </div>
+    </section>`;
+  }).join('');
+
+  wireCards();
+  updateTotals();
+}
+
+/* keep expand/collapse state across re-renders */
+const openStages=new Set();
+function wireCards(){
+  document.querySelectorAll('.stage').forEach(sec=>{
+    const id=sec.dataset.stage, head=sec.querySelector('.card-head'), body=sec.querySelector('.body');
+    if(openStages.has(id)){ sec.classList.add('open'); head.setAttribute('aria-expanded','true'); body.style.maxHeight=body.scrollHeight+'px'; }
+    const toggle=()=>{
+      const isOpen=sec.classList.toggle('open');
+      head.setAttribute('aria-expanded',isOpen);
+      if(isOpen){ openStages.add(id); body.style.maxHeight=body.scrollHeight+'px'; }
+      else{ openStages.delete(id); body.style.maxHeight=0; }
+    };
+    head.addEventListener('click',toggle);
+    head.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); toggle(); }});
+  });
+  document.querySelectorAll('.item input').forEach(inp=>{
+    inp.addEventListener('change',()=>{
+      const id=inp.dataset.id;
+      if(inp.checked) state[id]=true; else delete state[id];
+      Store.save(state); flagSaved();
+      render();                 // recompute unlocks / energized traces
+    });
+  });
+}
+
+/* ---------- Totals + ring ---------- */
+const ALL_IDS = STAGES.flatMap(stageItemIds);
+const ring=document.getElementById('ringPath');
+const CIRC=364.4;
+function updateTotals(){
+  const n=ALL_IDS.filter(done).length, total=ALL_IDS.length;
+  const p=Math.round(n/total*100);
+  document.getElementById('pct').textContent=p+'%';
+  document.getElementById('taskCount').textContent=`${n} / ${total} tasks`;
+  ring.style.strokeDashoffset = CIRC*(1-n/total);
+}
+
+/* ---------- Reset ---------- */
+document.getElementById('reset').addEventListener('click',()=>{
+  if(!confirm('Clear all progress? This can\'t be undone.')) return;
+  state={}; Store.save(state); render(); flagSaved();
+});
+
+/* ---------- Init ---------- */
+(async()=>{
+  state=await Store.load();
+  render();
+})();
+</script>
